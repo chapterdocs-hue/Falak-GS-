@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دکان کھاتہ</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#8f1d24">
+<style>
+:root{--bg:#f7f9f6;--ink:#17231f;--line:#bfd0cb;--red:#8f1d24;--card:#fff;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#121a18;--ink:#e8efec;--line:#34453f;--card:#1a2522}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.9 "Noto Nastaliq Urdu","Noto Naskh Arabic",sans-serif}
+header{background:var(--red);color:#fff;padding:8px 16px;font-size:22px}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:8px}main{padding:8px 12px 40px;max-width:640px;margin:auto}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+input,select{width:100%;margin-bottom:8px}button.on,button.go{background:var(--red);color:#fff}
+.row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:6px 0}
+b{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<header>دکان کھاتہ</header>
+<nav id="nav"></nav>
+<main id="m"></main>
+<script>
+const KEY='dukaan-v1';
+let data=[],canSave=true,tab='sum';
+try{data=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){canSave=false;alert('ریکارڈ نہیں کھل سکا، نیا اندراج محفوظ نہیں ہوگا')}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const n=v=>Math.round((+v||0)*100)/100;
+const money=v=>'<b dir="ltr">Rs '+n(v).toLocaleString('en')+'</b>';
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const names={sale:'فروخت',buy:'خریداری',exp:'خرچہ',got:'گاہک سے وصولی',pay:'سپلائر کو ادائیگی',open:'پرانا اسٹاک'};
+function save(){if(!canSave)return;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('محفوظ نہیں ہوا! بیک اپ لیں')}}
+const row=(a,b)=>`<div class="row"><span>${a}</span><span>${b}</span></div>`;
+function stock(){const s={};data.forEach(x=>{if(!['sale','buy','open'].includes(x.t)||!x.item)return;
+ const i=s[x.item]??={q:0,bq:0,cost:0};if(x.t==='sale')i.q-=x.q;else{i.q+=x.q;i.bq+=x.q;i.cost+=x.total}});return s}
+function show(t){tab=t;
+ $('nav').innerHTML=Object.entries({sum:'خلاصہ',add:'اندراج',list:'ریکارڈ',credit:'ادھار',stock:'اسٹاک',calc:'کیلکولیٹر',backup:'بیک اپ'})
+ .map(([k,v])=>`<button class="${k===t?'on':''}" onclick="show('${k}')">${v}</button>`).join('');
+ views[t]()}
+const views={
+sum(){const t=today();$('m').innerHTML=`تاریخ سے<input type="date" id="f" value="${t}">تاریخ تک<input type="date" id="to" value="${t}"><div id="out"></div>`;
+ const run=()=>{const st=stock();let s=0,b=0,e=0,cash=0,cost=0,missing=false;
+  data.filter(x=>x.d>=$('f').value&&x.d<=$('to').value).forEach(x=>{
+   if(x.t==='sale'){s+=x.total;cash+=x.paid;const i=st[x.item];if(i&&i.bq)cost+=x.q*i.cost/i.bq;else missing=true}
+   if(x.t==='buy'){b+=x.total;cash-=x.paid}
+   if(x.t==='exp'){e+=x.total;cash-=x.total}
+   if(x.t==='got')cash+=x.total;if(x.t==='pay')cash-=x.total});
+  $('out').innerHTML=row('کل فروخت',money(s))+row('کل خریداری',money(b))+row('خرچے',money(e))+row('نقد (آیا منفی گیا)',money(cash))+row('اندازاً منافع',money(s-cost-e))+(missing?'<p>کچھ چیزوں کی خریداری درج نہیں، اس لیے منافع زیادہ دکھ سکتا ہے۔</p>':'')};
+ $('f').onchange=$('to').onchange=run;run()},
+add(){$('m').innerHTML=`<select id="t">${Object.entries(names).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+ <input type="date" id="d" value="${today()}"><input id="item" list="items" placeholder="چیز / خرچے کا نام">
+ <datalist id="items">${Object.keys(stock()).map(i=>`<option value="${esc(i)}">`).join('')}</datalist>
+ <input id="party" placeholder="گاہک / سپلائر کا نام">
+ <input id="q" type="number" inputmode="decimal" step="any" placeholder="تعداد" value="1">
+ <input id="r" type="number" inputmode="decimal" step="any" placeholder="ریٹ / رقم">
+ <input id="disc" type="number" inputmode="decimal" step="any" placeholder="رعایت (روپے)">
+ <input id="paid" type="number" inputmode="decimal" step="any" placeholder="ابھی ادا شدہ (خالی = پوری رقم)">
+ <p id="tot"></p><button class="go" id="ok">محفوظ کریں</button>`;
+ const total=()=>n($('q').value*$('r').value-$('disc').value);
+ $('m').oninput=()=>{if($('tot'))$('tot').innerHTML='کل: '+money(total())};
+ $('ok').onclick=()=>{const t=$('t').value,T=total(),q=+$('q').value,item=$('item').value.trim(),party=$('party').value.trim();
+  const paid=$('paid').value===''?T:n($('paid').value);
+  if(!(q>0)||$('r').value===''||T<0||paid<0)return alert('تعداد اور ریٹ درست لکھیں');
+  if(['sale','buy','open'].includes(t)&&!item)return alert('چیز کا نام لکھیں');
+  if((['got','pay'].includes(t)||(['sale','buy'].includes(t)&&paid!==T))&&!party)return alert('گاہک / سپلائر کا نام لکھیں');
+  data.push({id:Date.now(),d:$('d').value||today(),t,item,party,q,total:T,paid});save();alert('محفوظ ہو گیا');show('add')}},
+list(){$('m').innerHTML='<input id="s" placeholder="تلاش کریں"><div id="out"></div>';
+ const run=()=>{const k=$('s').value;$('out').innerHTML=data.filter(x=>(x.item+x.party+x.d+names[x.t]).includes(k)).sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id).slice(0,200)
+ .map(x=>row(`${names[x.t]}: ${esc(x.item)} ${esc(x.party)} × ${x.q}<br><small>${x.d}</small>`,money(x.total)+` <button onclick="del(${x.id})">حذف</button>`)).join('')||'ابھی کوئی ریکارڈ نہیں'};
+ $('s').oninput=run;run()},
+credit(){const c={},s={};data.forEach(x=>{const p=x.party;if(!p)return;
+  if(x.t==='sale')c[p]=(c[p]||0)+x.total-x.paid;if(x.t==='got')c[p]=(c[p]||0)-x.total;
+  if(x.t==='buy')s[p]=(s[p]||0)+x.total-x.paid;if(x.t==='pay')s[p]=(s[p]||0)-x.total});
+ const out=o=>Object.entries(o).filter(([,v])=>n(v)).map(([k,v])=>row(esc(k),money(v))).join('')||'<p>کچھ باقی نہیں</p>';
+ $('m').innerHTML='<h3>گاہکوں سے لینے ہیں</h3>'+out(c)+'<h3>سپلائرز کو دینے ہیں</h3>'+out(s)},
+stock(){$('m').innerHTML=Object.entries(stock()).map(([k,i])=>row(esc(k),`<b dir="ltr">${n(i.q)}</b>`)).join('')||'خریداری یا پرانا اسٹاک درج کریں'},
+calc(){$('m').innerHTML='<input id="c" dir="ltr" inputmode="text" placeholder="(250*4)+100-50/2"><h2 id="res" dir="ltr"></h2>';
+ $('c').oninput=()=>{const v=$('c').value;let r='';if(/^[\d+\-*\/().\s]+$/.test(v)&&!/\*\*|\/\//.test(v))try{r=Function('return '+v.replace(/\b0+(?=\d)/g,''))();r=Number.isFinite(r)?n(r):''}catch(e){}$('res').textContent=r}},
+backup(){$('m').innerHTML='<p>ہر ہفتے بیک اپ لیں۔ فون خراب ہو یا ڈیٹا صاف ہو تو یہی فائل ریکارڈ واپس لائے گی۔</p><button class="go" id="ex">بیک اپ فائل محفوظ کریں</button><p>بیک اپ واپس لائیں</p><input type="file" id="im" accept=".json">';
+ $('ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='dukaan-'+today()+'.json';a.click()};
+ $('im').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());
+  if(!Array.isArray(d)||!d.every(x=>names[x.t]&&typeof x.d==='string'&&Number.isFinite(x.id)&&['q','total','paid'].every(k=>Number.isFinite(x[k]))))throw 0;
+  if(confirm('موجودہ ریکارڈ بدل دیا جائے؟')){data=d;canSave=true;save();show('sum')}}catch(err){alert('یہ درست بیک اپ فائل نہیں')}}}
+};
+function del(id){if(confirm('حذف کریں؟')){data=data.filter(x=>x.id!==id);save();show('list')}}
+show('sum');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.();
+</script>
+</body>
+</html>
